@@ -1,0 +1,11 @@
+/target
+*.swp
+*.swo
+*~
+.DS_Store
+.env
+config.toml
+*.db
+*.db-shm
+*.db-wal
+.worktrees/

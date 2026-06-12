@@ -1,0 +1,6 @@
+/target
+.git
+.worktrees
+*.db
+*.db-shm
+*.db-wal
