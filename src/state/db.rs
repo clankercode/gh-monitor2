@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use anyhow::Result;
 use chrono::{DateTime, Utc};
 
@@ -8,6 +10,23 @@ pub struct Database {
 }
 
 impl Database {
+    pub fn db_path() -> PathBuf {
+        dirs::data_dir()
+            .unwrap_or_else(|| PathBuf::from("."))
+            .join("gh-monitor2")
+            .join("events.db")
+    }
+
+    pub fn open_default() -> Result<Self> {
+        let path = Self::db_path();
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        let db = Self::open(path.to_str().unwrap_or("."))?;
+        db.init()?;
+        Ok(db)
+    }
+
     pub fn open(path: &str) -> Result<Self> {
         let conn = rusqlite::Connection::open(path)?;
         Ok(Self { conn })

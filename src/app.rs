@@ -8,6 +8,7 @@ use crate::config::settings::Settings;
 use crate::github::client::GitHubApiClient;
 use crate::github::events::GhEvent;
 use crate::github::poller::Poller;
+use crate::state::db::Database;
 use crate::state::store::EventGroup;
 use crate::state::store::EventStore;
 use crate::state::store::GroupAnimationState;
@@ -29,6 +30,7 @@ pub struct App {
     pub event_store: EventStore,
     pub view_mode: ViewMode,
     pub event_rx: Option<tokio::sync::mpsc::Receiver<Vec<GhEvent>>>,
+    db: Option<Database>,
     runtime: tokio::runtime::Runtime,
     animation_manager: AnimationManager,
 }
@@ -45,15 +47,31 @@ impl App {
 
         let runtime = tokio::runtime::Runtime::new().expect("Failed to create tokio runtime");
 
+        let db = Database::open_default()
+            .map_err(|e| {
+                log::warn!("Failed to open database: {e:#}");
+                e
+            })
+            .ok();
+
+        let mut event_store = EventStore::new();
+        if let Some(ref d) = db
+            && let Ok(events) =
+                d.load_recent_events(chrono::Utc::now() - chrono::Duration::hours(24))
+        {
+            event_store.add_batch(events);
+        }
+
         let mut app = Self {
             timeline_state: Vec::new(),
             settings,
             settings_state,
             poll_handle: None,
             overlay: Overlay::new(),
-            event_store: EventStore::new(),
+            event_store,
             view_mode: ViewMode::Timeline,
             event_rx: None,
+            db,
             runtime,
             animation_manager: AnimationManager::new(),
         };
@@ -99,6 +117,11 @@ impl App {
         let mut got_new = false;
         if let Some(rx) = &mut self.event_rx {
             while let Ok(batch) = rx.try_recv() {
+                if let Some(ref db) = self.db
+                    && let Err(e) = db.save_events(&batch)
+                {
+                    log::warn!("Failed to persist events: {e:#}");
+                }
                 self.event_store.add_batch(batch);
                 got_new = true;
             }
@@ -281,6 +304,12 @@ impl eframe::App for App {
                         );
                         self.settings_state.apply_removals(&mut self.settings);
                         if saved {
+                            if self.settings_state.token_input.trim().is_empty() {
+                                self.settings.token = None;
+                            } else {
+                                self.settings.token =
+                                    Some(self.settings_state.token_input.trim().to_string());
+                            }
                             if let Err(e) = self.settings.save() {
                                 log::warn!("Failed to save settings: {e:#}");
                             } else {

@@ -6,9 +6,10 @@ use crate::ui::theme;
 pub struct SettingsState {
     repo_input: String,
     org_input: String,
-    token_input: String,
+    pub token_input: String,
     remove_repo_idx: Option<usize>,
     remove_org_idx: Option<usize>,
+    pub save_flash: Option<f32>,
 }
 
 impl SettingsState {
@@ -19,6 +20,7 @@ impl SettingsState {
             token_input: settings.token.clone().unwrap_or_default(),
             remove_repo_idx: None,
             remove_org_idx: None,
+            save_flash: None,
         }
     }
 
@@ -170,11 +172,6 @@ pub fn show_settings(
         .hint_text("ghp_...")
         .desired_width(ui.available_width());
     ui.add(token_input);
-    if state.token_input.trim().is_empty() {
-        settings.token = None;
-    } else {
-        settings.token = Some(state.token_input.trim().to_string());
-    }
 
     ui.add_space(8.0);
     ui.label(
@@ -199,7 +196,20 @@ pub fn show_settings(
         );
         let response = ui.add(btn);
         if response.clicked() {
+            state.save_flash = Some(1.0);
             return true;
+        }
+        if let Some(ref mut flash) = state.save_flash {
+            *flash -= 0.02;
+            if *flash > 0.0 {
+                ui.label(
+                    egui::RichText::new("Saved")
+                        .color(theme::ACCENT_GREEN)
+                        .small(),
+                );
+            } else {
+                state.save_flash = None;
+            }
         }
         false
     });
