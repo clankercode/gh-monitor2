@@ -97,12 +97,18 @@ pub fn show_event_group(ui: &mut egui::Ui, group: &EventGroup, animations: &Anim
             };
             ui.label(egui::RichText::new(icon).size(if is_standalone { 16.0 } else { 14.0 }));
 
-            let name_text = if group.repo.len() > 30 {
-                format!(
-                    "{}...{}",
-                    &group.repo[..14],
-                    &group.repo[group.repo.len() - 13..]
-                )
+            let name_text = if group.repo.chars().count() > 30 {
+                let chars: Vec<char> = group.repo.chars().collect();
+                let start: String = chars.iter().take(14).collect();
+                let end: String = chars
+                    .iter()
+                    .rev()
+                    .take(13)
+                    .collect::<Vec<_>>()
+                    .into_iter()
+                    .rev()
+                    .collect();
+                format!("{start}...{end}")
             } else {
                 group.repo.clone()
             };
@@ -133,11 +139,10 @@ pub fn show_event_group(ui: &mut egui::Ui, group: &EventGroup, animations: &Anim
             let parts: Vec<String> = counts
                 .iter()
                 .map(|(et, n)| {
-                    let label = et.label();
                     if *n == 1 {
-                        format!("1 {}", label)
+                        format!("1 {}", et.label())
                     } else {
-                        format!("{} {}s", n, label)
+                        format!("{} {}", n, et.label_plural())
                     }
                 })
                 .collect();

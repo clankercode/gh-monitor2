@@ -53,6 +53,19 @@ impl GhEventType {
             GhEventType::StarThreshold => "Star",
         }
     }
+
+    pub fn label_plural(&self) -> &'static str {
+        match self {
+            GhEventType::NewPR => "New PRs",
+            GhEventType::MergedPR => "Merged PRs",
+            GhEventType::NewIssue => "New Issues",
+            GhEventType::ClosedIssue => "Closed Issues",
+            GhEventType::NewRepo => "New Repos",
+            GhEventType::NewRelease => "New Releases",
+            GhEventType::Push => "Pushes",
+            GhEventType::StarThreshold => "Stars",
+        }
+    }
 }
 
 /// A single normalized GitHub event.

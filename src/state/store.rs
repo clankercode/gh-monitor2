@@ -31,17 +31,32 @@ pub struct EventGroup {
 
 impl EventGroup {
     pub fn animation_id(&self) -> String {
-        format!(
-            "{}:{}",
-            self.repo,
-            if self.is_standalone { "s" } else { "g" }
-        )
+        if self.is_standalone {
+            if let Some(first) = self.events.first() {
+                format!("{}:s:{}", self.repo, first.timestamp.timestamp())
+            } else {
+                format!("{}:s:empty", self.repo)
+            }
+        } else {
+            format!("{}:g", self.repo)
+        }
     }
+}
+
+fn dedup_key(e: &GhEvent) -> String {
+    format!(
+        "{}:{}:{}:{}",
+        e.event_type as u8,
+        e.repo,
+        e.timestamp.timestamp(),
+        e.actor
+    )
 }
 
 pub struct EventStore {
     events: Vec<GhEvent>,
     max_age: Duration,
+    seen_keys: HashSet<String>,
 }
 
 impl EventStore {
@@ -53,15 +68,33 @@ impl EventStore {
         Self {
             events: Vec::new(),
             max_age,
+            seen_keys: HashSet::new(),
         }
     }
 
     pub fn add(&mut self, event: GhEvent) {
+        let key = dedup_key(&event);
+        if self.seen_keys.contains(&key) {
+            return;
+        }
+        self.seen_keys.insert(key);
         self.events.push(event);
     }
 
     pub fn add_batch(&mut self, events: Vec<GhEvent>) {
-        self.events.extend(events);
+        let filtered: Vec<GhEvent> = events
+            .into_iter()
+            .filter(|e| {
+                let key = dedup_key(e);
+                if self.seen_keys.contains(&key) {
+                    false
+                } else {
+                    self.seen_keys.insert(key);
+                    true
+                }
+            })
+            .collect();
+        self.events.extend(filtered);
     }
 
     pub fn group_events(&self) -> Vec<EventGroup> {
@@ -178,21 +211,33 @@ impl EventStore {
             }
         }
 
+        standalone_groups.append(&mut grouped);
         standalone_groups.sort_by(|a, b| b.events[0].timestamp.cmp(&a.events[0].timestamp));
-        grouped.sort_by(|a, b| b.events[0].timestamp.cmp(&a.events[0].timestamp));
-
-        standalone_groups.into_iter().chain(grouped).collect()
+        standalone_groups
     }
 
     pub fn prune_old_events(&mut self) {
         let now = Utc::now();
         let max_age_secs = self.max_age.as_secs() as i64;
         let cutoff = now - chrono::Duration::seconds(max_age_secs);
+        let pruned_keys: HashSet<String> = self
+            .events
+            .iter()
+            .filter(|e| e.timestamp < cutoff)
+            .map(dedup_key)
+            .collect();
+        self.seen_keys = self
+            .seen_keys
+            .iter()
+            .filter(|k| !pruned_keys.contains(*k))
+            .cloned()
+            .collect();
         self.events.retain(|e| e.timestamp >= cutoff);
     }
 
     pub fn clear(&mut self) {
         self.events.clear();
+        self.seen_keys.clear();
     }
 
     pub fn len(&self) -> usize {

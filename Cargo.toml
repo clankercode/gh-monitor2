@@ -9,13 +9,10 @@ license = "MIT"
 # GUI framework (egui/eframe) — all egui crates pinned to the same version
 eframe = "0.34"
 egui = "0.34"
-egui_extras = "0.34"
-egui-winit = "0.34"
 
 # HTTP / async
 reqwest = { version = "0.12", features = ["json", "rustls-tls"], default-features = false }
 tokio = { version = "1", features = ["full"] }
-rustls = "0.23"
 
 # Serialization / config
 serde = { version = "1", features = ["derive"] }
@@ -34,7 +31,6 @@ anyhow = "1"
 thiserror = "2"
 log = "0.4"
 env_logger = "0.11"
-image = { version = "0.25", features = ["png"] }
 open = "5"
 
 # System tray

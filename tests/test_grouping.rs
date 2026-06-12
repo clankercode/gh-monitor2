@@ -159,13 +159,15 @@ fn test_counts_empty_without_flag() {
 }
 
 #[test]
-fn test_standalone_sorted_first() {
+fn test_interleaved_by_recency() {
     let mut store = EventStore::new();
     store.add(make_event(GhEventType::NewPR, "owner/repo1", 30));
     store.add(make_event(GhEventType::NewRepo, "owner/repo2", 60));
     let groups = store.group_events();
-    assert!(groups[0].is_standalone);
-    assert!(!groups[1].is_standalone);
+    assert!(!groups[0].is_standalone);
+    assert!(groups[1].is_standalone);
+    assert_eq!(groups[0].repo, "owner/repo1");
+    assert_eq!(groups[1].repo, "owner/repo2");
 }
 
 #[test]

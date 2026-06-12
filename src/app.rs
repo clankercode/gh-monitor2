@@ -104,6 +104,7 @@ impl App {
             }
         }
         if got_new {
+            self.event_store.prune_old_events();
             let previous: Vec<EventGroup> = self
                 .timeline_state
                 .iter()
@@ -202,11 +203,19 @@ impl eframe::App for App {
             .fill(bg_with_opacity)
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    ui.heading(
-                        egui::RichText::new("gh-monitor2")
+                    let title_rect = ui.heading(
+                        egui::RichText::new(" gh-monitor2")
                             .color(theme::ACCENT_GREEN)
                             .strong(),
                     );
+                    let drag =
+                        ui.interact(title_rect.rect, ui.id().with("drag"), egui::Sense::drag());
+                    if drag.drag_started() {
+                        ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
+                    }
+                    if drag.hovered() {
+                        ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+                    }
 
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui
@@ -252,15 +261,6 @@ impl eframe::App for App {
                 });
 
                 ui.add_space(2.0);
-
-                let drag_area = ui.interact(
-                    ui.min_rect(),
-                    ui.id().with("window-drag"),
-                    egui::Sense::drag(),
-                );
-                if drag_area.drag_started() {
-                    ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
-                }
 
                 ui.separator();
                 ui.add_space(4.0);
